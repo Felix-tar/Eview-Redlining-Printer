@@ -8,8 +8,7 @@
   const STATUS_NAMES = Object.values(core.STATUS_ALIASES).flat();
   const DEFAULT_FILTERS = {
     statuses: ["review"],
-    assignment: { enabled: true, source: "ST", target: "MOE", customPatterns: [] },
-    timingMode: "normal"
+    assignment: { enabled: true, source: "ST", target: "MOE", customPatterns: [] }
   };
   const NON_ENTRY_TEXT = new Set([
     "redlining", "redlinings", "greenlining", "greenlinings", "seiten", "pages", "geräte", "geraete", "devices",
@@ -96,6 +95,31 @@
   let autoTimingProfile = TIMING_PROFILES.normal;
   let autoPreparedPageKey = null;
   let autoPreparedAt = 0;
+
+  // Die Ladezeit wird nicht mehr vom Nutzer eingestellt, sondern automatisch
+  // gewählt: Das Startprofil richtet sich nach der gemeldeten Verbindungsqualität,
+  // und sobald eine Seite nicht rechtzeitig lädt, schaltet der Lauf dauerhaft auf
+  // ein geduldigeres Profil hoch. So wartet er bei schlechter Verbindung von
+  // selbst länger, ohne bei guter Verbindung unnötig zu bremsen.
+  function pickInitialTimingProfile() {
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!connection) return TIMING_PROFILES.normal;
+    if (connection.saveData) return TIMING_PROFILES.slow;
+    const effectiveType = String(connection.effectiveType || "").toLowerCase();
+    if (/(slow-2g|2g|3g)/.test(effectiveType)) return TIMING_PROFILES.slow;
+    const rtt = Number(connection.rtt) || 0;
+    const downlink = Number(connection.downlink) || 0;
+    if (rtt >= 500) return TIMING_PROFILES.slow;
+    if (effectiveType === "4g" && rtt > 0 && rtt <= 120 && downlink >= 5) return TIMING_PROFILES.fast;
+    return TIMING_PROFILES.normal;
+  }
+
+  function escalateTimingProfile() {
+    if (autoTimingProfile === TIMING_PROFILES.fast) autoTimingProfile = TIMING_PROFILES.normal;
+    else if (autoTimingProfile === TIMING_PROFILES.normal) autoTimingProfile = TIMING_PROFILES.slow;
+    // „slow" ist bereits das geduldigste Profil und bleibt bestehen.
+    return autoTimingProfile;
+  }
 
   function snapshotEntriesForFilters(rawFilters) {
     const filters = rawFilters || DEFAULT_FILTERS;
@@ -1400,6 +1424,8 @@
         const navigation = await clickRedliningAndWait(entry.element, "", previousPageKey);
         if (!navigation.ready) {
           failedEntries.push({ title: entry.text, status: activeStatus, pageKey: navigation.pageKey || previousPageKey });
+          // Seite lud nicht rechtzeitig → ab jetzt geduldiger warten (schlechte Verbindung).
+          escalateTimingProfile();
           await reportProgress(`Redlining ${processedEntries.size} nicht geladen`, processedEntries.size, capturedPageKeys.size);
           continue;
         }
@@ -1443,6 +1469,8 @@
       const navigation = await clickRedliningAndWait(target, snapshot.rowId || "", previousPageKey);
       if (!navigation.ready) {
         failedEntries.push({ title: snapshot.text, status: snapshot.status, pageKey: navigation.pageKey || previousPageKey });
+        // Seite lud nicht rechtzeitig → ab jetzt geduldiger warten (schlechte Verbindung).
+        escalateTimingProfile();
         await reportProgress(`Redlining ${processedEntries.size} nicht geladen`, processedEntries.size, capturedPageKeys.size);
         continue;
       }
@@ -1506,11 +1534,10 @@
     const filters = {
       statuses: Array.isArray(rawFilters && rawFilters.statuses) && rawFilters.statuses.length
         ? rawFilters.statuses : DEFAULT_FILTERS.statuses,
-      assignment: Object.assign({}, DEFAULT_FILTERS.assignment, rawFilters && rawFilters.assignment || {}),
-      timingMode: ["fast", "normal", "slow"].includes(rawFilters && rawFilters.timingMode)
-        ? rawFilters.timingMode : "normal"
+      assignment: Object.assign({}, DEFAULT_FILTERS.assignment, rawFilters && rawFilters.assignment || {})
     };
-    autoTimingProfile = TIMING_PROFILES[filters.timingMode] || TIMING_PROFILES.normal;
+    // Automatische, verbindungsabhängige Ladezeit (ersetzt die frühere Nutzerauswahl).
+    autoTimingProfile = pickInitialTimingProfile();
     autoPreparedPageKey = null;
     autoPreparedAt = 0;
     const viewerSession = await prepareViewerForAutoCapture();

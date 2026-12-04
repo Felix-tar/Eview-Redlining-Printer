@@ -8,7 +8,17 @@
 </head>
 <body>
   <main>
-    <h1>Redlining-Druck</h1>
+    <header class="topbar">
+      <h1>Redlining-Druck</h1>
+      <span id="version" class="version"></span>
+    </header>
+
+    <div class="quick-actions">
+      <button id="capture" class="ghost" type="button">
+        <span class="ico plus" aria-hidden="true">+</span> Aktuelle Seite
+      </button>
+    </div>
+
     <p id="status" class="status">eVIEW wird geprüft …</p>
 
     <section class="summary">
@@ -16,16 +26,22 @@
       <div><strong id="captures">0</strong><span>Seiten erfasst</span></div>
     </section>
 
-    <section class="filter-card">
-      <h2>Status im Suchlauf</h2>
-      <div class="status-grid">
+    <details id="statusMenu" class="menu">
+      <summary>
+        <span class="menu-label">Status im Suchlauf</span>
+        <span id="statusSummary" class="menu-value">Überprüfung</span>
+        <span class="menu-caret" aria-hidden="true">▾</span>
+      </summary>
+      <div class="menu-panel status-grid">
         <label><input type="checkbox" name="status" value="review" checked> Überprüfung</label>
         <label><input type="checkbox" name="status" value="draft"> Entwurf</label>
         <label><input type="checkbox" name="status" value="confirmed"> Bestätigt</label>
         <label><input type="checkbox" name="status" value="completed"> Erledigt</label>
         <label><input type="checkbox" name="status" value="rejected"> Abgelehnt</label>
       </div>
+    </details>
 
+    <section class="filter-card">
       <label class="switch-row"><input id="assignmentEnabled" type="checkbox" checked> Nach Auftragsvergabe filtern</label>
       <div id="assignmentFields" class="assignment-grid disabled">
         <label>Von
@@ -53,28 +69,15 @@
           </select>
         </label>
       </div>
-      <label class="custom-label" for="customPatterns">Zusätzliche Schreibweisen (optional)</label>
-      <textarea id="customPatterns" rows="2" placeholder="z. B. ST H =&gt; MoE, ST-Rei-&gt;MoE"></textarea>
-      <p class="mini-hint">Unterstriche sowie nachgestellte Namens-/Teamkürzel werden ignoriert. Kommagetrennte Texte gelten zusätzlich als Treffer.</p>
-
-      <label class="custom-label" for="timingMode">Ladezeit / Internetverbindung</label>
-      <select id="timingMode">
-        <option value="fast">Schnell – kurze Wartezeiten</option>
-        <option value="normal" selected>Automatisch – empfohlen</option>
-        <option value="slow">Langsam / instabil – länger warten + Wiederholung</option>
-      </select>
-      <p class="mini-hint">„Automatisch“ wartet nur solange, bis der Viewer wirklich bereit ist. „Langsam“ wartet bei nicht geladenen Seiten deutlich länger und klickt das Redlining bei Bedarf erneut an.</p>
+      <details class="more">
+        <summary>Zusätzliche Schreibweisen</summary>
+        <textarea id="customPatterns" rows="2" placeholder="z. B. ST H =&gt; MoE, ST-Rei-&gt;MoE"></textarea>
+        <p class="mini-hint">Unterstriche sowie nachgestellte Namens-/Teamkürzel werden ignoriert. Kommagetrennte Texte gelten zusätzlich als Treffer.</p>
+      </details>
     </section>
 
-    <button id="scan" class="primary">Gefilterte Redlining-Seiten erfassen</button>
-    <p class="hint">Die bisherige Erfassung wird dabei ersetzt. Mehrere Redlinings derselben Seite werden nur einmal gedruckt.</p>
-    <p class="shortcut-hint"><strong>Vollbild:</strong> <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> startet den Suchlauf mit den zuletzt gespeicherten Filtern.</p>
-
-    <details>
-      <summary>Diagnose und Test</summary>
-      <p>Öffne zuerst in eVIEW die Redlining-Übersicht und lade die Seite nach Installation einmal neu.</p>
-      <button id="export">Diagnose-Datei speichern</button>
-    </details>
+    <button id="scan" class="primary" type="button">Gefilterte Redlining-Seiten erfassen</button>
+    <p class="shortcut-hint"><strong>Vollbild:</strong> <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> startet den Suchlauf mit den zuletzt gespeicherten Filtern. Die Ladezeit passt sich automatisch an die Verbindung an.</p>
 
     <section id="pendingSection" class="pending-card" hidden>
       <div class="pending-heading">
@@ -83,15 +86,25 @@
       </div>
       <p class="mini-hint">Unklare Schreibweisen und andere Auftragsrichtungen. Gewünschte Einträge markieren und hinzufügen.</p>
       <div id="pendingList" class="pending-list"></div>
-      <button id="addPending">Markierte zum Druck hinzufügen</button>
+      <button id="addPending" type="button">Markierte zum Druck hinzufügen</button>
     </section>
 
-    <div class="action-grid">
-      <button id="capture">Aktuelle Seite hinzufügen</button>
-      <button id="clear" class="danger">Druckliste leeren</button>
-    </div>
-    <button id="print" disabled>Erfasste Seiten gemeinsam drucken</button>
-    <p id="version" class="version"></p>
+    <button id="clear" class="danger" type="button">Druckliste leeren</button>
+
+    <details class="diag">
+      <summary>Diagnose und Test</summary>
+      <p>Öffne zuerst in eVIEW die Redlining-Übersicht und lade die Seite nach Installation einmal neu.</p>
+      <button id="export" type="button">Diagnose-Datei speichern</button>
+    </details>
+
+    <button id="print" class="print" type="button" disabled>
+      <svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9V3h12v6"></path>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="13" width="12" height="8" rx="1"></rect>
+      </svg>
+      Drucken
+    </button>
   </main>
   <script src="popup.js"></script>
 </body>

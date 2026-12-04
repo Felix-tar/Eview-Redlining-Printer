@@ -7,12 +7,11 @@ const CANDIDATE_META_KEY = "eviewPendingCaptureMeta";
 const SCAN_KEY = "eviewLastScan";
 const AUTO_KEY = "eviewAutoState";
 const FILTER_KEY = "eviewRedliningFilters";
-const FILTER_SCHEMA_VERSION = 3;
+const FILTER_SCHEMA_VERSION = 4;
 const DEFAULT_FILTERS = {
   schemaVersion: FILTER_SCHEMA_VERSION,
   statuses: ["review"],
-  assignment: { enabled: true, source: "ST", target: "MOE", customPatterns: [] },
-  timingMode: "normal"
+  assignment: { enabled: true, source: "ST", target: "MOE", customPatterns: [] }
 };
 
 let activeAutoCapture = null;
@@ -22,9 +21,7 @@ function normalizeFilters(rawFilters) {
     schemaVersion: FILTER_SCHEMA_VERSION,
     statuses: Array.isArray(rawFilters && rawFilters.statuses) && rawFilters.statuses.length
       ? rawFilters.statuses : DEFAULT_FILTERS.statuses,
-    assignment: { ...DEFAULT_FILTERS.assignment, ...rawFilters && rawFilters.assignment || {} },
-    timingMode: ["fast", "normal", "slow"].includes(rawFilters && rawFilters.timingMode)
-      ? rawFilters.timingMode : DEFAULT_FILTERS.timingMode
+    assignment: { ...DEFAULT_FILTERS.assignment, ...rawFilters && rawFilters.assignment || {} }
   };
 }
 
@@ -231,7 +228,6 @@ async function runAutoCapture(tab, rawFilters) {
           uniquePages: response.result.pages.length,
           excluded: response.result.excludedCount || 0,
           failed: response.result.failedCount || 0,
-          timingMode: filters.timingMode,
           updatedAt: new Date().toISOString()
         }
       });

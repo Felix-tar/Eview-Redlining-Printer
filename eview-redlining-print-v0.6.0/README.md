@@ -1,10 +1,31 @@
-# eVIEW Redlining Print Assistant – Testversion 0.5.0
+# eVIEW Redlining Print Assistant – Testversion 0.6.0
 
 Diese Chrome-/Edge-Erweiterung ist der erste Testbau für das Ziel:
 
 1. alle Seiten eines eVIEW-Projekts mit mindestens einem Redlining finden,
 2. doppelte Seiten entfernen,
 3. die betroffenen Seiten in **einem einzigen Druckauftrag** ausgeben.
+
+## Neu in 0.6.0: kompakteres Popup und automatische Ladezeit
+
+- **Statusauswahl als Auswahlfenster oben.** Entwurf / Überprüfung / Bestätigt /
+  Erledigt / Abgelehnt liegen jetzt in einem aufklappbaren Popover ganz oben; die
+  Kopfzeile zeigt die aktuelle Auswahl. Das spart viel vertikalen Platz.
+- **Ladezeit-Einstellung entfernt – jetzt automatisch.** Die manuelle Auswahl
+  „Schnell / Automatisch / Langsam" entfällt. Das Add-on wählt das Startprofil
+  anhand der gemeldeten Verbindungsqualität (`navigator.connection`) und schaltet
+  bei nicht rechtzeitig geladenen Seiten selbsttätig auf längeres Warten mit
+  Wiederholung hoch. Bei schlechter Verbindung lädt es also von allein länger,
+  ohne bei guter Verbindung zu bremsen.
+- **„Aktuelle Seite" oben links.** Der Knopf zum Erfassen der gerade sichtbaren
+  Seite sitzt jetzt in der oberen Schnellzugriffsleiste – kein Herunterscrollen mehr.
+- **Druck-Knopf abgesetzt.** Der Druck-Knopf ist grün eingefärbt und trägt ein
+  kleines Drucker-Piktogramm, damit er klar von den übrigen Aktionen abhebt.
+- **Höheres, scrollfreies Fenster.** Das Popup nutzt die maximal zulässige
+  Popup-Höhe (Browser-Grenze 600 px); durch das kompaktere Layout ist im Normalfall
+  kein Scrollen mehr nötig. Zusatzfelder (Schreibweisen, Diagnose) sind einklappbar.
+
+## Neu in 0.5.0: scharfer Vektor-Druck statt Screenshot
 
 ## Neu in 0.5.0: scharfer Vektor-Druck statt Screenshot
 

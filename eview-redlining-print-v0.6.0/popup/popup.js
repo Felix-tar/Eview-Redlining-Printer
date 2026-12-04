@@ -9,7 +9,7 @@ const assignmentFieldsNode = document.getElementById("assignmentFields");
 const sourceNode = document.getElementById("sourceDepartment");
 const targetNode = document.getElementById("targetDepartment");
 const customPatternsNode = document.getElementById("customPatterns");
-const timingModeNode = document.getElementById("timingMode");
+const statusSummaryNode = document.getElementById("statusSummary");
 const pendingSectionNode = document.getElementById("pendingSection");
 const pendingListNode = document.getElementById("pendingList");
 const pendingCountNode = document.getElementById("pendingCount");
@@ -46,6 +46,17 @@ function selectedStatuses() {
   return Array.from(document.querySelectorAll('input[name="status"]:checked')).map((node) => node.value);
 }
 
+function updateStatusSummary() {
+  if (!statusSummaryNode) return;
+  const selected = selectedStatuses();
+  if (!selected.length) {
+    statusSummaryNode.textContent = "keiner gewählt";
+    return;
+  }
+  const labels = selected.map((value) => STATUS_LABELS[value] || value);
+  statusSummaryNode.textContent = labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`;
+}
+
 function splitPatterns(value) {
   return String(value || "").split(/[,;\n]+/).map((item) => item.trim()).filter(Boolean);
 }
@@ -60,8 +71,7 @@ function currentFilters() {
       source: sourceNode.value,
       target: targetNode.value,
       customPatterns: splitPatterns(customPatternsNode.value)
-    },
-    timingMode: timingModeNode.value || "normal"
+    }
   };
 }
 
@@ -73,8 +83,8 @@ function applyFilters(filters) {
   sourceNode.value = assignment.source || "ST";
   targetNode.value = assignment.target || "MOE";
   customPatternsNode.value = (assignment.customPatterns || []).join(", ");
-  timingModeNode.value = ["fast", "normal", "slow"].includes(filters && filters.timingMode) ? filters.timingMode : "normal";
   updateAssignmentControls();
+  updateStatusSummary();
 }
 
 function updateAssignmentControls() {
@@ -86,6 +96,7 @@ function updateAssignmentControls() {
 
 function scheduleFilterSave() {
   updateAssignmentControls();
+  updateStatusSummary();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try { await chrome.runtime.sendMessage({ type: "SAVE_FILTERS", filters: currentFilters() }); } catch (_) {}
@@ -161,7 +172,7 @@ async function autoCaptureAll() {
 }
 
 
-for (const node of document.querySelectorAll('input[name="status"], #assignmentEnabled, #sourceDepartment, #targetDepartment, #customPatterns, #timingMode')) {
+for (const node of document.querySelectorAll('input[name="status"], #assignmentEnabled, #sourceDepartment, #targetDepartment, #customPatterns')) {
   node.addEventListener("change", scheduleFilterSave);
 }
 customPatternsNode.addEventListener("input", scheduleFilterSave);

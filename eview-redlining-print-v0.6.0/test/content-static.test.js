@@ -56,6 +56,13 @@ assert.ok(source.includes("const captureElement = autoViewerFullscreenActive ? n
 assert.ok(source.includes("pendingTrustedSnapshot"), "Trusted-start scans must reuse the pre-fullscreen Redlining snapshot");
 assert.ok(source.includes("captureSnapshotEntries"), "Hidden Redlining rows must be clickable without reopening the list");
 assert.ok(source.includes("const TIMING_PROFILES"), "Adaptive fast/normal/slow timing profiles must exist");
+
+// Die Ladezeit wird automatisch gewählt statt vom Nutzer eingestellt.
+assert.ok(source.includes("function pickInitialTimingProfile()"), "The timing profile must be picked automatically from the connection");
+assert.ok(source.includes("navigator.connection"), "The automatic timing must read the Network Information API");
+assert.ok(source.includes("function escalateTimingProfile()"), "Slow page loads must escalate to a more patient timing profile");
+assert.ok(source.includes("autoTimingProfile = pickInitialTimingProfile();"), "The scan must start from the auto-detected timing profile");
+assert.ok(!source.includes("rawFilters.timingMode"), "The manual timingMode setting must no longer drive the scan");
 assert.ok(source.includes("viewerDrawingLooksReady"), "The scan must verify that the drawing is actually loaded");
 assert.ok(source.includes("clickRedliningAndWait"), "Slow connections must support a retryable Redlining click");
 assert.ok(source.includes("autoPreparedPageKey"), "A prepared page must not be fitted a second time immediately before capture");

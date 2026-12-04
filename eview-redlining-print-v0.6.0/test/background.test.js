@@ -75,7 +75,8 @@ function message(payload, sender = { tab: { id: 1, windowId: 1 } }) {
   assert.equal(state.filters.assignment.enabled, true, "ST to MoE must be enabled by default");
   assert.equal(state.filters.assignment.source, "ST");
   assert.equal(state.filters.assignment.target, "MOE");
-  assert.equal(state.filters.timingMode, "normal", "Adaptive timing must default to normal");
+  assert.equal(state.filters.schemaVersion, 4, "Filters must use the current schema");
+  assert.equal(state.filters.timingMode, undefined, "The manual timing setting is replaced by adaptive timing");
   assert.equal(state.candidates.length, 1);
   assert.equal(state.candidates[0].entries.length, 2);
   assert.equal(state.captures.length, 0);
@@ -98,7 +99,7 @@ function message(payload, sender = { tab: { id: 1, windowId: 1 } }) {
   assert.equal(state.scan, null);
   assert.equal(state.automation, null);
   assert.equal(state.filters.assignment.enabled, true, "Clearing a print job must keep the chosen filters");
-  assert.equal(state.filters.timingMode, "slow", "Clearing a print job must keep the connection profile");
+  assert.equal(state.filters.timingMode, undefined, "A legacy timing setting must not be stored any more");
 
   const manual = await message({ type: "CAPTURE_CURRENT" }, {});
   assert.equal(manual.ok, true);
