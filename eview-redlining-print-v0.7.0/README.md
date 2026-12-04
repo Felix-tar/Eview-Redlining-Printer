@@ -1,10 +1,36 @@
-# eVIEW Redlining Print Assistant – Testversion 0.6.0
+# eVIEW Redlining Print Assistant – Testversion 0.7.0
 
 Diese Chrome-/Edge-Erweiterung ist der erste Testbau für das Ziel:
 
 1. alle Seiten eines eVIEW-Projekts mit mindestens einem Redlining finden,
 2. doppelte Seiten entfernen,
 3. die betroffenen Seiten in **einem einzigen Druckauftrag** ausgeben.
+
+## Neu in 0.7.0: Bedienleiste direkt in der eVIEW-Seite (für das App-Fenster)
+
+Die eVIEW-„App" ist technisch dieselbe Web-App wie im Browser – eine als PWA
+installierte Seite von `https://eview.eplan.com/`. Das Add-on läuft dort also
+genauso (gleicher Origin, gleicher SVG-Viewer). Im eigenständigen PWA-Fenster
+ist je nach Edge-Version aber das Erweiterungs-Popup nicht erreichbar.
+
+Deshalb blendet 0.7.0 eine **kleine Bedienleiste direkt in die eVIEW-Seite** ein
+(unten rechts, aus-/einklappbar). Sie liegt in einem eigenen Shadow-DOM, damit
+eVIEW-Styles und Leisten-Styles sich nicht gegenseitig stören, und bietet alle
+Kernaktionen auch ohne Popup:
+
+- **Scan starten** – startet den gefilterten Suchlauf (nutzt den Klick als
+  vertraute Geste, damit das eVIEW-Vollbild erlaubt bleibt; identisch zu
+  `Strg + Shift + 8`).
+- **Aktuelle Seite** – erfasst die gerade sichtbare Zeichnung.
+- **Drucken (N)** – öffnet die gemeinsame Druckansicht; zeigt die Anzahl erfasster Seiten.
+- **Druckliste leeren**.
+
+Der Launcher zeigt als Badge die Anzahl erfasster Seiten und aktualisiert sich
+automatisch. Status- und Auftragsfilter werden weiterhin im Popup gesetzt (oder
+einmal in einem normalen Tab). Während einer Aufnahme wird die Leiste kurz
+ausgeblendet, damit sie nie auf dem Druckbild erscheint.
+
+## Neu in 0.6.0: kompakteres Popup und automatische Ladezeit
 
 ## Neu in 0.6.0: kompakteres Popup und automatische Ladezeit
 

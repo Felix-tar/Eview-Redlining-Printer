@@ -58,6 +58,7 @@
   }
 
   const STATUS_OVERLAY_ID = "eview-redlining-print-status";
+  const CONTROL_BAR_HOST_ID = "eview-redlining-print-bar";
   let statusOverlayTimer = null;
   let autoViewerFullscreenActive = false;
   let autoViewerFullscreenControl = null;
@@ -280,12 +281,13 @@
     document.body.append(wrap);
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey && event.shiftKey && (event.code === 'Digit8' || event.key === '8'))) return;
-    event.preventDefault();
-    event.stopPropagation();
+  // Startet den gefilterten Suchlauf aus einer echten Benutzergeste heraus
+  // (Tastenkürzel oder Klick auf die eingeblendete Bedienleiste). Da der Aufruf
+  // synchron in einem vertrauten Ereignis liegt, bleibt die Browser-User-Activation
+  // für das eVIEW-Vollbild erhalten.
+  function startTrustedScanFromGesture() {
     // Vor dem Vollbild alle aktuell vorhandenen Redlining-Zeilen merken. So
-    // funktioniert auch der Shortcut, ohne die linke Liste später zu öffnen.
+    // funktioniert der Start auch, ohne die linke Liste später zu öffnen.
     autoScanPanelReference = findRedliningPanel() || autoScanPanelReference;
     const allSnapshot = snapshotEntriesForFilters({ statuses: Object.keys(STATUS_DOM_IDS) });
     const beforeRect = viewerRect();
@@ -299,7 +301,170 @@
       pendingTrustedSnapshot = allSnapshot.filter((entry) => selected.has(entry.status));
       return startAutoScanAfterTrustedActivation(filters, beforeRect);
     }).catch((error) => showExtensionStatus(error.message, 'error'));
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey && event.shiftKey && (event.code === 'Digit8' || event.key === '8'))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    startTrustedScanFromGesture();
   }, true);
+
+  // --- Eingeblendete Bedienleiste (für die eVIEW-PWA / das App-Fenster) -------
+  // In der als App installierten PWA ist das Erweiterungs-Popup je nach Edge-
+  // Version nicht erreichbar. Diese Leiste bringt dieselben Aktionen direkt in
+  // die Seite. Sie lebt in einem Shadow-DOM, damit eVIEW-CSS und Leisten-CSS
+  // sich gegenseitig nicht beeinflussen, und ruft dieselben Hintergrund-Aktionen
+  // wie das Popup auf. „Scan starten" nutzt den Klick als vertraute Geste.
+  let controlBarRefs = null;
+
+  async function refreshControlBarState() {
+    if (!controlBarRefs) return;
+    try {
+      const state = await chrome.runtime.sendMessage({ type: "GET_STATE" });
+      const count = state && Array.isArray(state.captures) ? state.captures.length : 0;
+      controlBarRefs.count.textContent = String(count);
+      controlBarRefs.badge.textContent = String(count);
+      controlBarRefs.badge.style.display = count > 0 ? "inline-flex" : "none";
+      controlBarRefs.print.disabled = count === 0;
+    } catch (_) { /* Hintergrund evtl. gerade nicht erreichbar */ }
+  }
+
+  function setControlBarStatus(message) {
+    if (controlBarRefs && message) controlBarRefs.status.textContent = message;
+  }
+
+  function createInPageControlBar() {
+    if (document.getElementById(CONTROL_BAR_HOST_ID)) return;
+    const root = document.body || document.documentElement;
+    if (!root) return;
+
+    const host = document.createElement("div");
+    host.id = CONTROL_BAR_HOST_ID;
+    host.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483645;";
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+      <style>
+        :host, * { box-sizing: border-box; }
+        .wrap { font: 13px/1.4 "Segoe UI", Arial, sans-serif; }
+        .launcher {
+          display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+          border: 0; border-radius: 22px; padding: 10px 15px;
+          background: #c51a2e; color: #fff; font-weight: 700;
+          box-shadow: 0 6px 20px rgba(0,0,0,.28);
+        }
+        .launcher .badge {
+          display: none; min-width: 19px; height: 19px; padding: 0 5px;
+          align-items: center; justify-content: center;
+          border-radius: 10px; background: #0f8a4d; color: #fff; font-size: 11px; font-weight: 700;
+        }
+        .panel {
+          width: 230px; padding: 12px; border-radius: 12px; background: #fff; color: #17202a;
+          box-shadow: 0 10px 34px rgba(0,0,0,.34); border: 1px solid #d9e0e7;
+        }
+        .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .head strong { font-size: 13px; }
+        .collapse { border: 0; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; color: #66788a; padding: 2px 4px; }
+        .status { min-height: 16px; margin-bottom: 9px; color: #52606d; font-size: 11.5px; }
+        button.act {
+          display: flex; align-items: center; gap: 8px; width: 100%; margin: 6px 0;
+          border: 1px solid #bac4cf; border-radius: 8px; padding: 9px 11px;
+          background: #fff; color: #17202a; font-weight: 650; font-size: 12.5px; cursor: pointer;
+        }
+        button.act:hover:not(:disabled) { background: #f1f4f8; }
+        button.act:disabled { opacity: .5; cursor: default; }
+        button.scan { border-color: #b51629; background: #c51a2e; color: #fff; }
+        button.scan:hover { background: #b2182a; }
+        button.print { border-color: #0c7a43; background: #0f8a4d; color: #fff; }
+        button.print:hover:not(:disabled) { background: #0d7a44; }
+        .ico { display: inline-flex; align-items: center; }
+        .hint { margin-top: 8px; color: #8a98a6; font-size: 10.5px; }
+        [hidden] { display: none !important; }
+      </style>
+      <div class="wrap">
+        <button class="launcher" type="button" title="Redlining-Druck öffnen">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path><rect x="6" y="13" width="12" height="8" rx="1"></rect></svg>
+          </span>
+          Redlining-Druck
+          <span class="badge">0</span>
+        </button>
+        <div class="panel" hidden>
+          <div class="head">
+            <strong>Redlining-Druck</strong>
+            <button class="collapse" type="button" aria-label="Einklappen">×</button>
+          </div>
+          <div class="status">Bereit.</div>
+          <button class="act scan" type="button"><span class="ico" aria-hidden="true">▶</span> Scan starten</button>
+          <button class="act capture" type="button"><span class="ico" aria-hidden="true">＋</span> Aktuelle Seite</button>
+          <button class="act print" type="button" disabled>
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path><rect x="6" y="13" width="12" height="8" rx="1"></rect></svg></span>
+            <span>Drucken (<span class="count">0</span>)</span>
+          </button>
+          <button class="act clear" type="button">Druckliste leeren</button>
+          <div class="hint">Status-/Auftragsfilter im Erweiterungs-Popup. Tipp: Strg + Shift + 8 startet den Scan.</div>
+        </div>
+      </div>
+    `;
+    root.append(host);
+
+    const launcher = shadow.querySelector(".launcher");
+    const panel = shadow.querySelector(".panel");
+    controlBarRefs = {
+      host, shadow, launcher, panel,
+      status: shadow.querySelector(".status"),
+      count: shadow.querySelector(".count"),
+      badge: shadow.querySelector(".badge"),
+      print: shadow.querySelector(".print")
+    };
+
+    const openPanel = () => { launcher.hidden = true; panel.hidden = false; refreshControlBarState(); };
+    const closePanel = () => { panel.hidden = true; launcher.hidden = false; };
+    launcher.addEventListener("click", openPanel);
+    shadow.querySelector(".collapse").addEventListener("click", closePanel);
+
+    shadow.querySelector(".scan").addEventListener("click", () => {
+      setControlBarStatus("Suchlauf wird gestartet …");
+      closePanel();
+      // Direkter Aufruf in der echten Klick-Geste → eVIEW-Vollbild bleibt erlaubt.
+      startTrustedScanFromGesture();
+    });
+    shadow.querySelector(".capture").addEventListener("click", async () => {
+      setControlBarStatus("Aktuelle Seite wird erfasst …");
+      try {
+        const response = await chrome.runtime.sendMessage({ type: "CAPTURE_CURRENT" });
+        if (!response || !response.ok) throw new Error(response && response.error || "Erfassung fehlgeschlagen.");
+        setControlBarStatus(response.alreadyCaptured
+          ? `Seite war bereits erfasst (${response.count}).`
+          : `Seite erfasst. Insgesamt ${response.count}.`);
+      } catch (error) { setControlBarStatus(error.message); }
+      refreshControlBarState();
+    });
+    shadow.querySelector(".print").addEventListener("click", async () => {
+      const response = await chrome.runtime.sendMessage({ type: "OPEN_PRINT_VIEW" }).catch((error) => ({ ok: false, error: error.message }));
+      if (!response || !response.ok) setControlBarStatus(response && response.error || "Noch keine Seite erfasst.");
+    });
+    shadow.querySelector(".clear").addEventListener("click", async () => {
+      await chrome.runtime.sendMessage({ type: "CLEAR_CAPTURES" }).catch(() => {});
+      setControlBarStatus("Druckliste geleert.");
+      refreshControlBarState();
+    });
+
+    refreshControlBarState();
+  }
+
+  // Zähler live halten, wenn der Suchlauf oder das Popup etwas ändert.
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && (changes.eviewPageCaptures || changes.eviewPageCaptureMeta)) refreshControlBarState();
+    });
+  } catch (_) {}
+
+  function mountInPageControlBar() {
+    if (document.body) createInPageControlBar();
+    else document.addEventListener("DOMContentLoaded", createInPageControlBar, { once: true });
+  }
+  mountInPageControlBar();
 
   function showExtensionStatus(message, kind = "info") {
     if (!document.body || !message) return;
@@ -1021,6 +1186,11 @@
     const statusOverlay = document.getElementById(STATUS_OVERLAY_ID);
     const previousOverlayStyle = statusOverlay ? statusOverlay.getAttribute("style") : null;
     if (statusOverlay) statusOverlay.style.setProperty("display", "none", "important");
+    // Eingeblendete Bedienleiste für die Aufnahme ausblenden, damit sie nie in
+    // einem Fallback-Screenshot erscheint (im Vektor-SVG ist sie ohnehin nicht).
+    const controlBar = document.getElementById(CONTROL_BAR_HOST_ID);
+    const previousBarDisplay = controlBar ? controlBar.style.display : null;
+    if (controlBar) controlBar.style.setProperty("display", "none", "important");
     const initialFitControl = findFitViewControl(panel);
     const fullscreen = await enterFullscreenForCapture(panel, initialFitControl);
     // Im automatischen Lauf bleibt der Drawer für die gesamte Serie transparent.
@@ -1057,6 +1227,10 @@
         if (statusOverlay) {
           if (previousOverlayStyle === null) statusOverlay.removeAttribute("style");
           else statusOverlay.setAttribute("style", previousOverlayStyle);
+        }
+        if (controlBar) {
+          if (previousBarDisplay) controlBar.style.setProperty("display", previousBarDisplay);
+          else controlBar.style.removeProperty("display");
         }
       }
     };

@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../manifest.json"), "utf8"));
 const content = fs.readFileSync(path.join(__dirname, "../src/content.js"), "utf8");
 
-assert.equal(manifest.version, "0.6.0");
+assert.equal(manifest.version, "0.7.0");
 assert.equal(manifest.commands, undefined, "The browser command shortcut must not steal the trusted page key event");
 assert.ok(content.includes("event.ctrlKey && event.shiftKey"));
 assert.ok(content.includes("event.code === 'Digit8'"));

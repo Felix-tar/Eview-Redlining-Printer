@@ -63,6 +63,16 @@ assert.ok(source.includes("navigator.connection"), "The automatic timing must re
 assert.ok(source.includes("function escalateTimingProfile()"), "Slow page loads must escalate to a more patient timing profile");
 assert.ok(source.includes("autoTimingProfile = pickInitialTimingProfile();"), "The scan must start from the auto-detected timing profile");
 assert.ok(!source.includes("rawFilters.timingMode"), "The manual timingMode setting must no longer drive the scan");
+
+// Eingeblendete Bedienleiste für die eVIEW-PWA / das App-Fenster.
+assert.ok(source.includes("function startTrustedScanFromGesture()"), "The trusted scan trigger must be reusable by the shortcut and the in-page bar");
+assert.ok(source.includes("function createInPageControlBar()"), "An in-page control bar must be injected for the eVIEW app window");
+assert.ok(source.includes('attachShadow({ mode: "open" })'), "The control bar must be isolated in a shadow root");
+assert.ok(source.includes("CONTROL_BAR_HOST_ID"), "The control bar host must have a stable id so capture can hide it");
+const scanButtonWiring = source.indexOf('shadow.querySelector(".scan").addEventListener');
+assert.ok(scanButtonWiring >= 0 && source.indexOf("startTrustedScanFromGesture();", scanButtonWiring) > scanButtonWiring,
+  "The in-page scan button must start the scan from its own trusted click");
+assert.ok(source.includes('controlBar.style.setProperty("display", "none", "important")'), "The control bar must be hidden during capture so it never lands in a fallback screenshot");
 assert.ok(source.includes("viewerDrawingLooksReady"), "The scan must verify that the drawing is actually loaded");
 assert.ok(source.includes("clickRedliningAndWait"), "Slow connections must support a retryable Redlining click");
 assert.ok(source.includes("autoPreparedPageKey"), "A prepared page must not be fitted a second time immediately before capture");
