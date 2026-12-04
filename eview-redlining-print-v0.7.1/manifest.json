@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "eVIEW Redlining Print Assistant",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Erfasst eVIEW-Redlinings nach Status und Auftragsrichtung als scharfe Vektor-Zeichnung für den gemeinsamen A4-Druck.",
   "permissions": [
     "activeTab",

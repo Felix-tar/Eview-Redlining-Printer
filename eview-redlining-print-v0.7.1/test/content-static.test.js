@@ -73,6 +73,12 @@ const scanButtonWiring = source.indexOf('shadow.querySelector(".scan").addEventL
 assert.ok(scanButtonWiring >= 0 && source.indexOf("startTrustedScanFromGesture();", scanButtonWiring) > scanButtonWiring,
   "The in-page scan button must start the scan from its own trusted click");
 assert.ok(source.includes('controlBar.style.setProperty("display", "none", "important")'), "The control bar must be hidden during capture so it never lands in a fallback screenshot");
+
+// eVIEW-Review-Hervorhebung: große deckend rote Füllflächen beim Erfassen ausblenden.
+assert.ok(source.includes("function suppressLargeRedHighlights"), "Large opaque-red review highlights must be suppressed in the captured SVG");
+assert.ok(source.includes('fill !== "rgb(255, 0, 0)"'), "Only solid-red fills must be targeted");
+assert.ok(source.includes("suppressLargeRedHighlights(root, clone, pageArea)"), "The red-highlight suppression must run during serialization");
+assert.ok(source.includes("pageArea * 0.01"), "Small red markers/arrowheads must be kept via an area threshold");
 assert.ok(source.includes("viewerDrawingLooksReady"), "The scan must verify that the drawing is actually loaded");
 assert.ok(source.includes("clickRedliningAndWait"), "Slow connections must support a retryable Redlining click");
 assert.ok(source.includes("autoPreparedPageKey"), "A prepared page must not be fitted a second time immediately before capture");

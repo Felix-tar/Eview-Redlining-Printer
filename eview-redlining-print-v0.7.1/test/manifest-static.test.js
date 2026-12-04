@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../manifest.json"), "utf8"));
 const content = fs.readFileSync(path.join(__dirname, "../src/content.js"), "utf8");
 
-assert.equal(manifest.version, "0.7.0");
+assert.equal(manifest.version, "0.7.1");
 // Der Edge-/Chrome-Store begrenzt das manifest "description"-Feld auf 132 Zeichen.
 assert.ok(typeof manifest.description === "string" && manifest.description.length > 0 && manifest.description.length <= 132,
   `manifest description must be 1..132 chars (is ${manifest.description && manifest.description.length})`);

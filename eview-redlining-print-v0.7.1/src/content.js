@@ -648,6 +648,34 @@
     }));
   }
 
+  function suppressLargeRedHighlights(liveRoot, cloneRoot, pageArea) {
+    // Wird in eVIEW ein Redlining angeklickt (das macht der automatische Lauf),
+    // markiert eVIEW den geänderten Bereich mit großen, DECKEND rot GEFÜLLTEN
+    // Flächen. Dieser Review-Zustand wird mit erfasst und verdeckt die Zeichnung
+    // (deckende rote Blöcke im Druck). Die normale Zeichnung liegt aber darunter.
+    // Deshalb werden nur die großen rot GEFÜLLTEN Flächen für die Aufnahme
+    // ausgeblendet – darunter kommt die normale Darstellung zum Vorschein. Rote
+    // Texte, dünne rote Redlining-Umrandungen (fill=none) und kleine rote Marker/
+    // Pfeilspitzen bleiben erhalten (Schwelle über die Fläche).
+    const selector = "path, rect, circle, ellipse, polygon, polyline";
+    const live = liveRoot.querySelectorAll(selector);
+    const clone = cloneRoot.querySelectorAll(selector);
+    if (!live.length || live.length !== clone.length) return 0;
+    const threshold = pageArea * 0.01;
+    let hidden = 0;
+    for (let index = 0; index < live.length; index += 1) {
+      let fill;
+      try { fill = getComputedStyle(live[index]).fill; } catch (_) { continue; }
+      if (fill !== "rgb(255, 0, 0)") continue;
+      let area = 0;
+      try { const box = live[index].getBBox(); area = box.width * box.height; } catch (_) { continue; }
+      if (area < threshold) continue;
+      clone[index].style.setProperty("display", "none", "important");
+      hidden += 1;
+    }
+    return hidden;
+  }
+
   async function serializeDrawingCapture() {
     const root = findDrawingSvgRoot();
     if (!root) return null;
@@ -660,6 +688,13 @@
     // oder verschoben wurde. Die interne Y-Spiegelung (#transformation) bleibt.
     const group = clone.querySelector("#svgGroup");
     if (group) group.setAttribute("transform", "matrix(1,0,0,1,0,0)");
+
+    // Deckende rote Review-Hervorhebung entfernen (siehe Funktion oben).
+    try {
+      const vbParts = viewBox.split(/[\s,]+/).map(Number);
+      const pageArea = (vbParts[2] || 0) * (vbParts[3] || 0);
+      if (pageArea > 0) suppressLargeRedHighlights(root, clone, pageArea);
+    } catch (_) {}
 
     clone.setAttribute("xmlns", SVG_NS);
     clone.setAttribute("xmlns:xlink", XLINK_NS);

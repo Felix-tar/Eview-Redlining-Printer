@@ -1,10 +1,24 @@
-# eVIEW Redlining Print Assistant – Testversion 0.7.0
+# eVIEW Redlining Print Assistant – Testversion 0.7.1
 
 Diese Chrome-/Edge-Erweiterung ist der erste Testbau für das Ziel:
 
 1. alle Seiten eines eVIEW-Projekts mit mindestens einem Redlining finden,
 2. doppelte Seiten entfernen,
 3. die betroffenen Seiten in **einem einzigen Druckauftrag** ausgeben.
+
+## Fix in 0.7.1: keine deckend roten Flächen mehr im Druck
+
+Beim automatischen Lauf klickt die Erweiterung jedes Redlining an. eVIEW
+markiert den geänderten Bereich dann mit **großen, deckend rot gefüllten
+Flächen** (Review-Hervorhebung). Dieser Zustand wurde mit erfasst und verdeckte
+im Druck die eigentliche Zeichnung (große rote Blöcke).
+
+0.7.1 blendet beim Serialisieren genau diese großen, **rot gefüllten** Flächen
+aus (ab ca. 1 % der Blattfläche). Die normale Zeichnung liegt darunter und wird
+dadurch wieder sichtbar. Erhalten bleiben: rote Texte/Beschriftungen, die dünne
+rote Redlining-Umrandung (`fill=none`) und kleine rote Marker/Pfeilspitzen – nur
+die flächige rote Hervorhebung verschwindet. Verifiziert an einer echten
+SCANNER-Seite: Ergebnis entspricht der normalen eVIEW-Darstellung.
 
 ## Neu in 0.7.0: Bedienleiste direkt in der eVIEW-Seite (für das App-Fenster)
 
