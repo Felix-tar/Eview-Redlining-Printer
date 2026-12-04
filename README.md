@@ -36,7 +36,7 @@ https://microsoftedge.microsoft.com/addons/detail/eview-redlining-print-ass/hama
 5. Warten, bis die Seiten vollständig verarbeitet wurden.
 6. Die erfassten Seiten gemeinsam drucken.
 
-Die Erweiterung optimiert während der Erfassung automatisch die eVIEW-Darstellung, unter anderem durch Vollbilddarstellung und 100-%-Zoom, damit die Zeichnungen möglichst groß und sauber gedruckt werden.
+Ab Version 0.5.0 erfasst die Erweiterung jede Seite als **scharfe Vektor-Zeichnung**: Sie serialisiert das eVIEW-Inline-SVG (`#svgRoot`) direkt aus dem Browser, statt einen Bildschirm-Screenshot zu machen. Dadurch ist der Druck bei jeder Auflösung gestochen scharf, nichts wird am Rand abgeschnitten, und die roten Redlining-Markierungen bleiben pixelgenau erhalten. Findet die Erweiterung ausnahmsweise kein SVG, nutzt sie automatisch weiterhin den bisherigen Screenshot als Rückfallebene.
 
 ## Datenschutz
 
@@ -96,7 +96,7 @@ The public store link will be added here once the extension has been approved by
 5. Wait until all pages have been processed.
 6. Print the captured pages together.
 
-During capture, the extension automatically optimizes the eVIEW display, including fullscreen mode and 100% zoom, so that drawings can be printed as large and cleanly as possible.
+As of version 0.5.0, the extension captures each page as a **sharp vector drawing**: it serializes the eVIEW inline SVG (`#svgRoot`) directly from the browser instead of taking a screen screenshot. This keeps the print crisp at any resolution, prevents edges from being cut off, and preserves the red redlining markup pixel-accurately. If no SVG can be found, the extension automatically falls back to the previous screenshot method.
 
 ## Privacy
 

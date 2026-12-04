@@ -104,7 +104,25 @@ function message(payload, sender = { tab: { id: 1, windowId: 1 } }) {
   assert.equal(manual.ok, true);
   assert.equal(cleanCaptureRestored, true, "The eVIEW panel must be restored after a manual capture");
   assert.equal(screenshotNumber, 2, "A manual clean capture must create one screenshot");
-  console.log("OK: Candidate selection and page deduplication");
+
+  // Vektor-Erfassung: liegt ein serialisiertes Zeichnungs-SVG vor, darf kein
+  // Screenshot entstehen und die Seite wird als Vektor gespeichert.
+  const vector = await message({
+    type: "CAPTURE_FROM_CONTENT",
+    context: {
+      pageKey: "/projects/test/pages/9",
+      pageRef: "9",
+      bounds: {},
+      viewport: {},
+      drawingSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297"></svg>',
+      drawingViewBox: "0 0 420 297"
+    }
+  });
+  assert.equal(vector.ok, true);
+  assert.equal(vector.capture.method, "svg", "A drawing SVG must be stored as a vector capture");
+  assert.equal(vector.capture.svg.includes("viewBox"), true, "The stored vector capture must keep the drawing SVG");
+  assert.equal(screenshotNumber, 2, "A vector capture must not take a screenshot");
+  console.log("OK: Candidate selection, page deduplication and vector-first capture");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

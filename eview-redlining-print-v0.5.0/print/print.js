@@ -122,11 +122,36 @@ function cropScreenshot(capture) {
   });
 }
 
+// Die Vektor-Zeichnung aus eVIEW direkt als Inline-SVG einsetzen. Dadurch druckt
+// der Browser sie in Gerätauflösung – scharf bei jeder DPI, ohne Hochskalieren –
+// und die viewBox sorgt dafür, dass das komplette Blatt sichtbar bleibt.
+function renderVectorDrawing(capture) {
+  if (!capture.svg) return null;
+  const parsed = new DOMParser().parseFromString(capture.svg, "image/svg+xml");
+  if (parsed.querySelector("parsererror")) return null;
+  const svg = parsed.documentElement;
+  if (!svg || svg.nodeName.toLowerCase() !== "svg") return null;
+  const imported = document.importNode(svg, true);
+  imported.removeAttribute("width");
+  imported.removeAttribute("height");
+  imported.removeAttribute("style");
+  if (capture.viewBox && !imported.getAttribute("viewBox")) imported.setAttribute("viewBox", capture.viewBox);
+  imported.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const wrap = document.createElement("div");
+  wrap.className = "drawing-svg";
+  wrap.append(imported);
+  return wrap;
+}
+
 (async () => {
   const printButton = document.getElementById("print");
   const stored = await chrome.storage.local.get("eviewPageCaptures");
   const captures = stored.eviewPageCaptures || [];
-  document.getElementById("count").textContent = `${captures.length} Seite(n) – ein gemeinsamer Druckauftrag`;
+  const vectorCount = captures.filter((capture) => capture.svg).length;
+  const quality = vectorCount === captures.length
+    ? "Vektor – druckscharf"
+    : vectorCount ? `${vectorCount}/${captures.length} als Vektor` : "Screenshot";
+  document.getElementById("count").textContent = `${captures.length} Seite(n) – ein gemeinsamer Druckauftrag · ${quality}`;
   const pagesNode = document.getElementById("pages");
   if (!captures.length) {
     pagesNode.innerHTML = '<p class="empty">Keine Seiten erfasst.</p>';
@@ -137,6 +162,12 @@ function cropScreenshot(capture) {
   for (const capture of captures) {
     const section = document.createElement("section");
     section.className = "sheet";
+    const vector = renderVectorDrawing(capture);
+    if (vector) {
+      section.append(vector);
+      pagesNode.append(section);
+      continue;
+    }
     const image = document.createElement("img");
     image.alt = capture.pageRef || "eVIEW-Seite";
     image.src = await cropScreenshot(capture);

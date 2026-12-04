@@ -1,10 +1,39 @@
-# eVIEW Redlining Print Assistant – Testversion 0.4.7
+# eVIEW Redlining Print Assistant – Testversion 0.5.0
 
 Diese Chrome-/Edge-Erweiterung ist der erste Testbau für das Ziel:
 
 1. alle Seiten eines eVIEW-Projekts mit mindestens einem Redlining finden,
 2. doppelte Seiten entfernen,
 3. die betroffenen Seiten in **einem einzigen Druckauftrag** ausgeben.
+
+## Neu in 0.5.0: scharfer Vektor-Druck statt Screenshot
+
+Bis 0.4.7 wurde jede Seite als **Bildschirm-Screenshot** (`captureVisibleTab`) aufgenommen.
+Das hatte zwei bauartbedingte Nachteile: Das Rasterbild hatte nur Bildschirmauflösung
+(und wurde beim A4-Druck hochskaliert → **unscharf**), und alles, was nicht exakt in den
+sichtbaren Viewer-Ausschnitt passte, fehlte (→ **abgeschnittene Ränder**).
+
+eVIEW rendert jede Zeichnung in Wahrheit als echtes **Inline-SVG** (`#svgRoot` →
+`#svgElement` mit `viewBox="0 0 Breite Höhe"`). Ab 0.5.0 **serialisiert** die Erweiterung
+dieses SVG direkt aus dem DOM, statt es abzufotografieren:
+
+- **Vektor = beliebig scharf.** Beim Druck rendert der Browser die Linien/Texte in
+  Geräteauflösung – kein Hochskalieren, keine Unschärfe, egal bei welcher DPI.
+- **Nichts wird abgeschnitten.** Die `viewBox` beschreibt das **komplette Blatt**,
+  unabhängig von Zoom/Pan. Die Zoom-/Pan-Kamera (`#svgGroup`) wird für die Erfassung auf
+  Identität gesetzt, sodass immer die ganze Seite im korrekten Seitenverhältnis erfasst wird.
+- **Redlinings inklusive.** Die roten Redlining-Markierungen liegen im selben SVG und
+  reisen automatisch mit – pixelgenau an ihrer Position.
+- **Stile eingebettet.** Strichstärken/Farben stehen in einem `<style>` innerhalb des SVG
+  und bleiben beim Serialisieren erhalten; es ist kein externes CSS nötig.
+- **Logos im Schriftfeld.** `<image>`-Verweise (z. B. `blob:`-Firmenlogos) werden beim
+  Erfassen als Data-URL fest eingebettet, damit sie auch später im Druck erscheinen.
+- **Vollständig lokal.** Das SVG wird im Browser serialisiert und lokal gespeichert; es
+  werden weiterhin keine Dokumentseiten an fremde Server gesendet.
+- **Robuster Rückfall.** Findet die Erweiterung ausnahmsweise kein brauchbares SVG, nutzt
+  sie automatisch weiterhin den bisherigen Screenshot-Pfad – kein Funktionsverlust.
+- Die Druckansicht zeigt oben an, ob die Seiten als **„Vektor – druckscharf"** oder als
+  Screenshot vorliegen; die Diagnose-Datei enthält pro Seite das Feld `method`.
 
 ## Was Version 0.4.7 kann
 

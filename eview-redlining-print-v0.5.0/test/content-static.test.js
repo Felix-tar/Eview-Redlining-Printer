@@ -59,4 +59,15 @@ assert.ok(source.includes("const TIMING_PROFILES"), "Adaptive fast/normal/slow t
 assert.ok(source.includes("viewerDrawingLooksReady"), "The scan must verify that the drawing is actually loaded");
 assert.ok(source.includes("clickRedliningAndWait"), "Slow connections must support a retryable Redlining click");
 assert.ok(source.includes("autoPreparedPageKey"), "A prepared page must not be fitted a second time immediately before capture");
-console.log("OK: Active-status scanning and clean drawing capture");
+
+// Vektor-Erfassung: das eVIEW-Inline-SVG wird serialisiert statt nur gescreenshottet.
+assert.ok(source.includes("async function serializeDrawingCapture()"), "The sharp vector drawing must be serialized from the live SVG");
+assert.ok(source.includes('document.querySelector("#svgRoot")'), "The exact eVIEW SVG root must be used for vector capture");
+assert.ok(source.includes('group.setAttribute("transform", "matrix(1,0,0,1,0,0)")'), "The zoom/pan camera must be neutralized so the full sheet is captured");
+assert.ok(source.includes("resolveDrawingViewBox"), "The sheet viewBox must drive the vector output extent");
+assert.ok(source.includes("async function inlineSvgImages"), "Blob/URL images (title-block logos) must be inlined as data URLs");
+assert.ok(source.includes("prepared.context.drawingSvg = drawing.svg"), "The prepared capture context must carry the serialized drawing SVG");
+const serializeStart = source.indexOf("const drawing = await serializeDrawingCapture();");
+const returnPrepared = source.indexOf("return prepared;", serializeStart);
+assert.ok(serializeStart >= 0 && returnPrepared > serializeStart, "The SVG must be serialized before the prepared capture is returned");
+console.log("OK: Active-status scanning, vector drawing capture and clean screenshot fallback");

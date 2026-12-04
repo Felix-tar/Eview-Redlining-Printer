@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "eVIEW Redlining Print Assistant",
-  "version": "0.4.7",
-  "description": "Filtert eVIEW-Redlinings nach Status und Auftragsrichtung und sammelt eindeutige Seiten für einen Druckauftrag.",
+  "version": "0.5.0",
+  "description": "Filtert eVIEW-Redlinings nach Status und Auftragsrichtung und erfasst die betroffenen Seiten als scharfe Vektor-Zeichnung für einen gemeinsamen A4-Druck.",
   "permissions": [
     "activeTab",
     "downloads",

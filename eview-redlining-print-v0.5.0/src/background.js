@@ -60,10 +60,27 @@ async function getCaptures() {
 }
 
 async function saveCaptures(captures) {
-  const metadata = captures.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport }) => ({
-    id, capturedAt, pageKey, pageRef, bounds, viewport
+  const metadata = captures.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport, method }) => ({
+    id, capturedAt, pageKey, pageRef, bounds, viewport, method: method || "screenshot"
   }));
   await chrome.storage.local.set({ [CAPTURE_KEY]: captures, [CAPTURE_META_KEY]: metadata });
+}
+
+// Liefert die beste verfügbare Erfassung für eine Seite: bevorzugt das von der
+// Inhaltsseite gelieferte Vektor-SVG (scharf, randlos), sonst den bisherigen
+// PNG-Screenshot des sichtbaren Tabs als Rückfallebene.
+async function acquireDrawing(tab, context, pending) {
+  if (pending && pending.svg) {
+    return { svg: pending.svg, viewBox: pending.viewBox || null, method: "svg", dataUrl: pending.dataUrl || null };
+  }
+  if (context && typeof context.drawingSvg === "string" && context.drawingSvg.length > 0) {
+    return { svg: context.drawingSvg, viewBox: context.drawingViewBox || null, method: "svg", dataUrl: null };
+  }
+  if (pending && pending.dataUrl) {
+    return { svg: null, viewBox: null, method: "screenshot", dataUrl: pending.dataUrl };
+  }
+  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+  return { svg: null, viewBox: null, method: "screenshot", dataUrl };
 }
 
 async function getCandidates() {
@@ -72,8 +89,8 @@ async function getCandidates() {
 }
 
 function candidateMetadata(candidates) {
-  return candidates.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport, entries }) => ({
-    id, capturedAt, pageKey, pageRef, bounds, viewport, entries: entries || []
+  return candidates.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport, entries, method }) => ({
+    id, capturedAt, pageKey, pageRef, bounds, viewport, entries: entries || [], method: method || "screenshot"
   }));
 }
 
@@ -99,7 +116,7 @@ async function captureWithContext(tab, context) {
   const candidates = await getCandidates();
   const pendingIndex = candidates.findIndex((item) => (item.pageKey || item.pageRef) === uniqueKey);
   const pending = pendingIndex >= 0 ? candidates[pendingIndex] : null;
-  const dataUrl = pending ? pending.dataUrl : await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+  const drawing = await acquireDrawing(tab, context, pending);
   const capture = {
     id: crypto.randomUUID(),
     capturedAt: new Date().toISOString(),
@@ -107,7 +124,10 @@ async function captureWithContext(tab, context) {
     pageRef: context.pageRef,
     bounds: context.bounds,
     viewport: context.viewport,
-    dataUrl
+    method: drawing.method,
+    svg: drawing.svg,
+    viewBox: drawing.viewBox,
+    dataUrl: drawing.dataUrl
   };
   captures.push(capture);
   await saveCaptures(captures);
@@ -131,7 +151,7 @@ async function captureCandidateWithContext(tab, context, entry) {
     await saveCandidates(candidates);
     return { alreadyIncluded: false, candidate: candidateMetadata([candidate])[0] };
   }
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+  const drawing = await acquireDrawing(tab, context, null);
   candidate = {
     id: crypto.randomUUID(),
     capturedAt: new Date().toISOString(),
@@ -140,7 +160,10 @@ async function captureCandidateWithContext(tab, context, entry) {
     bounds: context.bounds,
     viewport: context.viewport,
     entries: [],
-    dataUrl
+    method: drawing.method,
+    svg: drawing.svg,
+    viewBox: drawing.viewBox,
+    dataUrl: drawing.dataUrl
   };
   mergeCandidateEntry(candidate, entry);
   candidates.push(candidate);
@@ -272,8 +295,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let captureMetadata = stored[CAPTURE_META_KEY];
       if (!Array.isArray(captureMetadata)) {
         const legacyCaptures = await getCaptures();
-        captureMetadata = legacyCaptures.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport }) => ({
-          id, capturedAt, pageKey, pageRef, bounds, viewport
+        captureMetadata = legacyCaptures.map(({ id, capturedAt, pageKey, pageRef, bounds, viewport, method }) => ({
+          id, capturedAt, pageKey, pageRef, bounds, viewport, method: method || "screenshot"
         }));
         await chrome.storage.local.set({ [CAPTURE_META_KEY]: captureMetadata });
       }

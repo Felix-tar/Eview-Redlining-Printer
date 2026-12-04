@@ -217,7 +217,7 @@ document.getElementById("export").addEventListener("click", async () => {
       scan: lastScan,
       automation: state.automation || null,
       pendingRedlinings: state.candidates || [],
-      capturedPages: (state.captures || []).map(({ pageKey, pageRef, bounds, viewport, capturedAt }) => ({ pageKey, pageRef, bounds, viewport, capturedAt }))
+      capturedPages: (state.captures || []).map(({ pageKey, pageRef, bounds, viewport, capturedAt, method }) => ({ pageKey, pageRef, bounds, viewport, capturedAt, method: method || "screenshot" }))
     };
     const json = JSON.stringify(diagnostic, null, 2);
     const bytes = new TextEncoder().encode(json);

@@ -389,6 +389,109 @@
     };
   }
 
+  // --- Vektor-Erfassung -----------------------------------------------------
+  // eVIEW rendert jede Zeichnung als echtes Inline-SVG in den DOM:
+  //   <svg id="svgRoot">
+  //     <g id="svgGroup" transform="…zoom/pan…">   ← Kamera (nur Bildschirm)
+  //       <g selectSvg>
+  //         <svg id="svgElement" viewBox="0 0 B H"> ← die Seite in mm
+  //           <g id="transformation" transform="matrix(1,0,0,-1,0,H)">
+  //             <defs><style>…P-Klassen…</style></defs>  ← Stile eingebettet
+  //             …paths/text/rect (inkl. der roten Redlining-Markierungen)…
+  // Dieses SVG ist in sich geschlossen: Stile und Redlinings reisen mit. Wenn
+  // wir es serialisieren statt einen Bildschirm-Screenshot zu machen, bleibt es
+  // Vektor – beim A4-Druck beliebig scharf, ohne Hochskalieren und ohne dass
+  // Ränder außerhalb des Viewports verloren gehen.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+  function findDrawingSvgRoot() {
+    const root = document.querySelector("#svgRoot");
+    if (root && root.querySelector("#svgElement, path, text, image, rect, line")) return root;
+    // Fallback für abweichende eVIEW-Builds: das größte sichtbare Viewer-SVG.
+    const container = document.querySelector("#ev-viewer-cadview, #ev-viewer-canvas, .cadview-container, #ev-page-view");
+    const scope = container || document;
+    const svgs = Array.from(scope.querySelectorAll("svg"))
+      .filter(visible)
+      .filter((svg) => svg.querySelector("path, text, image, rect, line, polyline, polygon"))
+      .map((svg) => ({ svg, rect: svg.getBoundingClientRect() }))
+      .sort((a, b) => (b.rect.width * b.rect.height) - (a.rect.width * a.rect.height));
+    return svgs.length ? svgs[0].svg : (root || null);
+  }
+
+  function resolveDrawingViewBox(root) {
+    // 1) Die innere Seite trägt die exakte Blattgröße als viewBox ("0 0 420 297").
+    const inner = root.querySelector("#svgElement[viewBox], svg[viewBox]");
+    const innerViewBox = inner && inner.getAttribute("viewBox");
+    if (innerViewBox && /\d/.test(innerViewBox)) return innerViewBox;
+    if (root.getAttribute("viewBox")) return root.getAttribute("viewBox");
+    // 2) Sonst die reale Geometrie-Ausdehnung aus dem lebenden DOM bestimmen.
+    try {
+      const target = inner || root;
+      const bbox = target.getBBox();
+      if (bbox && bbox.width > 1 && bbox.height > 1) {
+        return `${bbox.x} ${bbox.y} ${bbox.width} ${bbox.height}`;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function inlineSvgImages(svgElement) {
+    // Logos im Schriftfeld liegen als <image xlink:href="blob:…"> vor. Solche
+    // Blob-/URL-Verweise sind später tot, deshalb werden sie als Data-URL fest
+    // eingebettet. Fehlschläge (CORS o. ä.) lassen das Bild einfach weg.
+    const images = Array.from(svgElement.querySelectorAll("image"));
+    await Promise.all(images.map(async (image) => {
+      const href = image.getAttribute("xlink:href") || image.getAttribute("href");
+      if (!href || href.startsWith("data:")) return;
+      try {
+        const response = await fetch(href);
+        const blob = await response.blob();
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        image.setAttributeNS(XLINK_NS, "xlink:href", dataUrl);
+        image.setAttribute("href", dataUrl);
+      } catch (_) { /* Bild bleibt weg, Rest der Zeichnung bleibt scharf */ }
+    }));
+  }
+
+  async function serializeDrawingCapture() {
+    const root = findDrawingSvgRoot();
+    if (!root) return null;
+    const viewBox = resolveDrawingViewBox(root);
+    if (!viewBox) return null;
+
+    const clone = root.cloneNode(true);
+    // Die Zoom-/Pan-Kamera auf Identität setzen, damit immer das VOLLE Blatt
+    // serialisiert wird – unabhängig davon, wie weit hinein- oder herausgezoomt
+    // oder verschoben wurde. Die interne Y-Spiegelung (#transformation) bleibt.
+    const group = clone.querySelector("#svgGroup");
+    if (group) group.setAttribute("transform", "matrix(1,0,0,1,0,0)");
+
+    clone.setAttribute("xmlns", SVG_NS);
+    clone.setAttribute("xmlns:xlink", XLINK_NS);
+    clone.setAttribute("viewBox", viewBox);
+    clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    // Größe/Anzeige-Overrides des Viewers entfernen; die Druckseite bestimmt die Größe.
+    clone.removeAttribute("width");
+    clone.removeAttribute("height");
+    clone.removeAttribute("style");
+
+    try { await inlineSvgImages(clone); } catch (_) {}
+
+    const svg = new XMLSerializer().serializeToString(clone);
+    const parts = viewBox.split(/[\s,]+/).map(Number);
+    const width = parts[2] || 0;
+    const height = parts[3] || 0;
+    // Nur ein nicht-triviales Ergebnis zählt. Sonst lieber auf den Screenshot zurückfallen.
+    if (!svg || svg.length < 200 || !(width > 0) || !(height > 0)) return null;
+    return { svg, viewBox, width, height, method: "svg" };
+  }
+
   function directText(element) {
     return Array.from(element.childNodes || [])
       .filter((node) => node.nodeType === Node.TEXT_NODE)
@@ -918,7 +1021,7 @@
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    return {
+    const prepared = {
       context: pageContext(captureElement, pageRef),
       async restore() {
         if (captureElement) {
@@ -933,6 +1036,19 @@
         }
       }
     };
+
+    // Primär die scharfe Vektor-Zeichnung serialisieren. Nur wenn das misslingt,
+    // greift im Hintergrund weiterhin der bisherige Screenshot als Rückfallebene.
+    try {
+      const drawing = await serializeDrawingCapture();
+      if (drawing && drawing.svg) {
+        prepared.context.drawingSvg = drawing.svg;
+        prepared.context.drawingViewBox = drawing.viewBox;
+        prepared.context.captureMethod = "svg";
+      }
+    } catch (_) { /* Screenshot-Fallback bleibt aktiv */ }
+
+    return prepared;
   }
 
   async function sendCleanCapture(type, panel, entry) {
